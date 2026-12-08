@@ -470,3 +470,9 @@ Observability  : Elementary
 - [Snowflake Documentation](https://docs.snowflake.com/)
 - [dbt Community Slack](https://www.getdbt.com/community/join-the-community)
 - [Kimball Group: Dimensional Modeling Techniques](https://www.kimballgroup.com/data-warehouse-business-intelligence-resources/kimball-techniques/)
+
+## License
+
+Copyright (c) 2026 Sushil Behera, [Analytics With Sushil](https://analyticswithsushil.com).
+
+This project is licensed under [CC BY-NC-SA 4.0](LICENSE). You are welcome to learn from it, fork it and build on it with credit. You may not sell it or use it in paid courses or training without written permission. For commercial or team use, write to hello@analyticswithsushil.com.
