@@ -866,7 +866,7 @@ flowchart TD
 | quickbite_transactional | orders | platform_fee | none | stg_orders | platform_fee | number | not_null, not_negative |
 | quickbite_transactional | orders | promo_discount_amount | none | stg_orders | promo_discount_amount | number | not_null, not_negative |
 | quickbite_transactional | orders | tax_amount | renamed | stg_orders | gst_amount | number | not_null, not_negative |
-| quickbite_transactional | orders | total_amount | none | stg_orders | total_amount | number | not_null, between 0–100000 |
+| quickbite_transactional | orders | total_amount | none | stg_orders | total_amount | number | not_null, between 0-100000 |
 | quickbite_transactional | orders | order_status | lower/trim | stg_orders | order_status | varchar | not_null, accepted_values |
 | quickbite_transactional | orders | cancellation_reason | lower/trim | stg_orders | cancellation_reason | varchar | - |
 | quickbite_transactional | orders | is_contactless_delivery | none | stg_orders | is_contactless_delivery | boolean | - |
@@ -890,7 +890,7 @@ flowchart TD
 | quickbite_transactional | order_items | item_name | none | stg_order_items | item_name | varchar | not_null |
 | quickbite_transactional | order_items | item_category | lower/trim | stg_order_items | item_category | varchar | - |
 | quickbite_transactional | order_items | is_vegetarian | none | stg_order_items | is_vegetarian | boolean | - |
-| quickbite_transactional | order_items | quantity | none | stg_order_items | quantity | integer | not_null, between 1–50 |
+| quickbite_transactional | order_items | quantity | none | stg_order_items | quantity | integer | not_null, between 1-50 |
 | quickbite_transactional | order_items | unit_price | none | stg_order_items | unit_price | number | not_null, not_negative |
 | quickbite_transactional | order_items | customization_price_delta | none | stg_order_items | customization_price_delta | number | - |
 | *(derived)* | - | quantity × unit_price + customization_price_delta | computed | stg_order_items | item_subtotal | number | not_null, not_negative |
@@ -974,8 +974,8 @@ flowchart TD
 |---|---|---|---|---|---|---|
 | quickbite_engagement | ratings | rating_id | none | stg_ratings | rating_id | PK |
 | quickbite_engagement | ratings | order_id | none | stg_ratings | order_id | FK |
-| quickbite_engagement | ratings | food_rating | none | stg_ratings | food_rating | between 1–5 |
-| quickbite_engagement | ratings | delivery_rating | none | stg_ratings | delivery_rating | between 1–5 |
+| quickbite_engagement | ratings | food_rating | none | stg_ratings | food_rating | between 1-5 |
+| quickbite_engagement | ratings | delivery_rating | none | stg_ratings | delivery_rating | between 1-5 |
 | quickbite_engagement | ratings | overall_rating | none | stg_ratings | overall_rating | float |
 | *(derived)* | - | overall_rating >= 4.0 | computed | stg_ratings | is_positive | boolean |
 | *(derived)* | - | overall_rating <= 2.0 | computed | stg_ratings | is_negative | boolean |
@@ -985,7 +985,7 @@ flowchart TD
 | quickbite_promotions | promotions | discount_type | lower/trim | stg_promotions | discount_type | accepted_values |
 | quickbite_promotions | promotions | promo_funder | lower/trim | stg_promotions | promo_funder | accepted_values |
 | quickbite_support | support_tickets | ticket_id | none | stg_support_tickets | ticket_id | PK |
-| quickbite_support | support_tickets | csat_score | none | stg_support_tickets | csat_score | 1–5 |
+| quickbite_support | support_tickets | csat_score | none | stg_support_tickets | csat_score | 1-5 |
 | *(derived)* | - | csat_score >= 4 | computed | stg_support_tickets | is_positive_csat | boolean |
 | *(derived)* | - | minutes between created_at/first_response_at | datediff | stg_support_tickets | minutes_to_first_response | integer |
 | *(derived)* | - | minutes between created_at/resolved_at | datediff | stg_support_tickets | minutes_to_resolution | integer |
@@ -1000,7 +1000,7 @@ flowchart TD
 | int_orders_enriched | total_delivery_minutes | `> 60 min AND status = 'delivered'` | int_orders_enriched, fct_delivery_sla | is_sla_breach | Hard breach definition |
 | int_orders_enriched | total_amount, promo_discount_amount | `total_amount - promo_discount_amount` | fct_revenue | net_revenue | Net of platform-funded promos |
 | int_customer_order_history | last_order_date | `days since last order > 45` | dim_customers | churn_risk_tier = 'high' | Churn definition (var: 45 days) |
-| int_customer_order_history | last_order_date | `days since last order 21–45` | dim_customers | churn_risk_tier = 'medium' | At-risk window |
+| int_customer_order_history | last_order_date | `days since last order 21-45` | dim_customers | churn_risk_tier = 'medium' | At-risk window |
 | int_customer_order_history | total_predicted_ltv | `>= 20000` | fct_customer_lifetime_value | ltv_tier = 'platinum' | LTV segmentation |
 | int_delivery_performance | delivered_at | `percentile_cont(0.50/0.75/0.95)` | fct_delivery_sla | p50/p75/p95_delivery_minutes | Latency percentiles |
 | stg_payments, int_orders_enriched | payment_amount, total_amount | `abs(diff) <= 1.00` | int_payment_reconciliation | is_reconciled | ₹1 tolerance for rounding |
@@ -1034,7 +1034,7 @@ flowchart TD
 | **Delivery Fee Revenue** | `delivery_fee` collected per order | `delivery_fee_revenue` | fct_revenue |
 | **On-Time Rate** | `delivered within 45 min / total_delivered` | `on_time_delivery_rate` | fct_delivery_sla |
 | **SLA Breach Rate** | `delivered after 60 min / total_delivered` | `sla_breach_rate` | fct_delivery_sla |
-| **CSAT** | Customer satisfaction score 1–5 | `csat_score` | stg_support_tickets |
+| **CSAT** | Customer satisfaction score 1-5 | `csat_score` | stg_support_tickets |
 | **Churn Risk (High)** | No order in last 45 days | `churn_risk_tier = 'high'` | dim_customers |
 | **Customer LTV** | Realized + predicted future revenue | `total_predicted_ltv` | fct_customer_lifetime_value |
 | **LTV Tiers** | Platinum ≥ ₹20K · Gold ≥ ₹8K · Silver ≥ ₹2K · Bronze < ₹2K | `ltv_tier` | fct_customer_lifetime_value |

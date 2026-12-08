@@ -1,5 +1,5 @@
 -- Date dimension: gap-free calendar for all time-series reporting.
--- Rebuilt fully on every run — the date spine is deterministic and fast.
+-- Rebuilt fully on every run: the date spine is deterministic and fast.
 -- Used as a LEFT JOIN target to zero-fill days with no orders/deliveries.
 
 with
@@ -43,7 +43,7 @@ with
             dayofweek(date_day) in (0, 6)                      as is_weekend,
             dayofweek(date_day) not in (0, 6)                  as is_weekday,
 
-            -- Indian public holidays (national only — adjust for state holidays)
+            -- Indian public holidays (national only: adjust for state holidays)
             case
                 when to_char(date_day, 'MM-DD') = '01-26' then 'Republic Day'
                 when to_char(date_day, 'MM-DD') = '08-15' then 'Independence Day'

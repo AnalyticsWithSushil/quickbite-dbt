@@ -77,7 +77,7 @@ sources:
         description: >
           Individual comments/messages within a support ticket thread.
           Contains customer messages and agent responses.
-          Not used directly in analytics — feeds NLP pipeline for intent detection.
+          Not used directly in analytics, feeds NLP pipeline for intent detection.
         columns:
           - name: comment_id
             data_tests:

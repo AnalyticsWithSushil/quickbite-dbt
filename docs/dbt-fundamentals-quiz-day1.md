@@ -1,8 +1,8 @@
-# dbt Fundamentals Quiz — Day 1 (Architecture)
+# dbt Fundamentals Quiz: Day 1 (Architecture)
 
 **Level:** Intermediate
 **Topics:** ETL vs. ELT, dbt's role in the modern data stack, modularity, staging-layer concepts.
-**Instructions:** Choose the **one best answer** for each question. Recommended: 10–12 minutes, no answers visible.
+**Instructions:** Choose the **one best answer** for each question. Recommended: 10-12 minutes, no answers visible.
 
 ---
 
@@ -144,7 +144,7 @@ D. YAML does not support joins
 
 ---
 
-## Answer Key — Day 1
+## Answer Key: Day 1
 
 | Q  | Answer | Topic                   |
 | -- | ------ | ----------------------- |
@@ -163,11 +163,11 @@ D. YAML does not support joins
 
 ## Suggested scoring (Day 1)
 
-* **11–12:** Excellent — strong understanding
-* **9–10:** Good — minor revision needed
-* **7–8:** Fair — revisit core concepts
+* **11-12:** Excellent: strong understanding
+* **9-10:** Good: minor revision needed
+* **7-8:** Fair: revisit core concepts
 * **Below 7:** Review Day 1 architecture material before moving to Day 2
 
-**Recommended classroom approach:** Give students all 12 questions without answers first, allow 10–12 minutes, then review interactively. Strongest discussion points: **ETL vs. ELT**, **what dbt actually does**, and **why staging models stay close to source and avoid joins/aggregation**.
+**Recommended classroom approach:** Give students all 12 questions without answers first, allow 10-12 minutes, then review interactively. Strongest discussion points: **ETL vs. ELT**, **what dbt actually does**, and **why staging models stay close to source and avoid joins/aggregation**.
 
 See `docs/dbt-fundamentals-quiz-day2.md` for the Day 2 set (dbt mechanics: `ref()`/`source()`, YAML, CLI commands, tests, documentation, and dimensional modeling).

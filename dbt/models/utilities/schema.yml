@@ -7,10 +7,10 @@ models:
       planning horizon. Built from a date spine via the generate_date_spine() macro.
 
       Use this model as a LEFT JOIN anchor in any time-series report to ensure
-      every date appears — even dates with zero orders, deliveries, or payments.
+      every date appears, even dates with zero orders, deliveries, or payments.
 
       Grain: one row per calendar date.
-      Materialization: table (rebuilds fully on every run — deterministic, fast).
+      Materialization: table (rebuilds fully on every run, deterministic, fast).
       Date range: configured via dbt vars (date_spine_start / date_spine_end).
     time_spine:
       standard_granularity_column: date_day

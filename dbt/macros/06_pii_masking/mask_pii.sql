@@ -2,7 +2,7 @@
 {#
   Returns the column value unmasked in production, redacted in all other environments.
 
-  DESIGN INTENT: The masking logic is INVERTED — production is the whitelist, not a blacklist.
+  DESIGN INTENT: The masking logic is INVERTED: production is the whitelist, not a blacklist.
   This means any new target added to CI/CD is safe by default without opt-in configuration.
   If we masked only in 'dev' and 'staging', forgetting to add 'test' or 'ci2' to the list
   would silently expose PII. The inversion prevents this class of error.

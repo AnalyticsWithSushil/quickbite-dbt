@@ -1,4 +1,4 @@
-# Learning Notes — dbt MCP, dbt/file tools, and project fixes
+# Learning Notes: dbt MCP, dbt/file tools, and project fixes
 
 This document captures the practical lessons from the working session in this repo.
 

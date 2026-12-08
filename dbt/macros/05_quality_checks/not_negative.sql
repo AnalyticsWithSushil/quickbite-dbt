@@ -18,7 +18,7 @@
         min_value: 0
         strictly: true
 
-  Returns rows that fail — any result = test failure.
+  Returns rows that fail: any result = test failure.
 #}
 
 select

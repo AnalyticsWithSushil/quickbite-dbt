@@ -1,5 +1,5 @@
-# profiles.yml.example — copy to ~/.dbt/profiles.yml and fill in your credentials
-# NEVER commit the actual profiles.yml — it contains secrets
+# profiles.yml.example: copy to ~/.dbt/profiles.yml and fill in your credentials
+# NEVER commit the actual profiles.yml: it contains secrets
 
 quickbite_food_delivery:
   target: dev

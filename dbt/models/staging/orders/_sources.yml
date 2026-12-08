@@ -5,7 +5,7 @@ sources:
     description: >
       Core transactional source system for all order-related data.
       Loaded by Fivetran via CDC from the QuickBite Orders PostgreSQL database.
-      This source contains the most business-critical tables — any freshness
+      This source contains the most business-critical tables, any freshness
       failures here will immediately impact Finance and Operations dashboards.
     database: RAW
     schema: QUICKBITE_TRANSACTIONAL
@@ -16,7 +16,7 @@ sources:
         description: >
           One row per customer order. Contains order lifecycle status, amounts,
           restaurant assignment, and delivery partner assignment.
-          This is the most critical table in the platform — GMV, retention,
+          This is the most critical table in the platform, GMV, retention,
           and operations metrics all derive from here.
         columns:
           - name: order_id

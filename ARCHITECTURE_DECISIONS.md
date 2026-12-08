@@ -599,7 +599,7 @@ payment_methods as (
 When a macro expands the SELECT list (like `add_audit_columns`), dbt v2 cannot enumerate the output columns of the model. This causes "No columns found" in the lineage view. The fix is to enumerate all non-audit columns explicitly before the macro call.
 
 ```sql
--- before (output columns unknown — "No columns found")
+-- before (output columns unknown: "No columns found")
 select
     *,
     {{ add_audit_columns(hash_columns=['customer_id']) }}

@@ -22,7 +22,7 @@ sources:
               - not_null
               - unique
           - name: partner_name
-            description: Full name. PII — masked in staging.
+            description: Full name. PII, masked in staging.
             data_tests:
               - not_null
           - name: vehicle_type
@@ -33,7 +33,7 @@ sources:
                   arguments:
                     values: ['bicycle', 'motorcycle', 'scooter', 'car']
           - name: home_city_id
-            description: FK to geography.cities — the partner's base city.
+            description: FK to geography.cities, the partner's base city.
             data_tests:
               - not_null
           - name: is_verified

@@ -4,7 +4,7 @@ sources:
   - name: quickbite_geography
     description: >
       Geographic reference data: cities, areas, and delivery zones.
-      Managed by the City Operations team. Changes infrequently —
+      Managed by the City Operations team. Changes infrequently,
       new cities onboarded quarterly. Freshness SLA is lenient (weekly acceptable).
     database: RAW
     schema: QUICKBITE_GEOGRAPHY

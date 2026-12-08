@@ -10,7 +10,7 @@ source as (
 
 renamed as (
     select
-        -- primary key (integer from MySQL source — cast to varchar for consistency)
+        -- primary key (integer from MySQL source: cast to varchar for consistency)
         cast(restaurant_id as varchar)              as restaurant_id,
 
         -- restaurant profile
@@ -33,7 +33,7 @@ renamed as (
         -- financial relationship
         commission_rate,
 
-        -- quality signals (aggregated at source — more detailed in fct_restaurant_ratings)
+        -- quality signals (aggregated at source: more detailed in fct_restaurant_ratings)
         least(greatest(overall_rating, 0), 5)       as overall_rating,
         total_ratings_count,
 

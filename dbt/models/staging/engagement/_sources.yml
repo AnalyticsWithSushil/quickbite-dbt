@@ -16,7 +16,7 @@ sources:
           One row per rating submission. Customers can rate food quality AND delivery
           separately. The overall_rating is a weighted average computed in the app.
           Ratings submitted within 30 minutes of order completion may be
-          incentivized (restaurant-prompted) — flagged via the is_likely_incentivized column.
+          incentivized (restaurant-prompted), flagged via the is_likely_incentivized column.
         columns:
           - name: rating_id
             description: UUID primary key.
@@ -63,7 +63,7 @@ sources:
       - name: reviews
         description: >
           Optional text reviews submitted alongside ratings. Not all ratings have reviews.
-          Contains free-form text — not used directly in SQL analytics, but fed to
+          Contains free-form text, not used directly in SQL analytics, but fed to
           the NLP sentiment pipeline via Snowpark.
         columns:
           - name: review_id
@@ -75,7 +75,7 @@ sources:
             data_tests:
               - not_null
           - name: review_text
-            description: Customer-written review text (potentially PII — names, phone numbers).
+            description: Customer-written review text (potentially PII, names, phone numbers).
           - name: sentiment_label
             description: ML-computed sentiment (positive/neutral/negative).
           - name: submitted_at

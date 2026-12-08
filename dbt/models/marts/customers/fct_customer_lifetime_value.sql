@@ -1,4 +1,4 @@
--- Customer LTV model. Full refresh daily — LTV predictions change as models update.
+-- Customer LTV model. Full refresh daily: LTV predictions change as models update.
 -- Combines historical actuals with a simplified predictive LTV estimate.
 -- A richer LTV model would come from the ML team via Snowpark (future iteration).
 

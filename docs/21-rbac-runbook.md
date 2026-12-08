@@ -10,11 +10,11 @@ This project uses three layers of access control:
 
 Recommended baseline roles:
 
-- `QUICKBITE_DBT_ROLE` — dbt service account, read `RAW`, write `STAGE_DB`, `PREPROD_DB`, and `PROD_DB`
-- `QUICKBITE_ANALYST_ROLE` — read marts only
-- `QUICKBITE_BI_ROLE` — BI tool service role
-- `QUICKBITE_FINANCE_ROLE` — finance-only mart access
-- `QUICKBITE_PII_ANALYST_ROLE` — tightly controlled production staging access where needed
+- `QUICKBITE_DBT_ROLE`: dbt service account, read `RAW`, write `STAGE_DB`, `PREPROD_DB`, and `PROD_DB`
+- `QUICKBITE_ANALYST_ROLE`: read marts only
+- `QUICKBITE_BI_ROLE`: BI tool service role
+- `QUICKBITE_FINANCE_ROLE`: finance-only mart access
+- `QUICKBITE_PII_ANALYST_ROLE`: tightly controlled production staging access where needed
 
 ## GitHub controls
 
@@ -205,7 +205,7 @@ Current target mapping in `dbt/ci/profiles.yml`:
 
 ### Operational note
 
-In this repo, warehouse/session failures in CD were resolved by fixing Snowflake user / role / warehouse access — not by changing dbt model SQL. Separately, slim CI defer requires read access to the live production schemas referenced by the prod manifest. When a profile already includes a warehouse, treat warehouse-activation errors as Snowflake access problems first.
+In this repo, warehouse/session failures in CD were resolved by fixing Snowflake user / role / warehouse access, not by changing dbt model SQL. Separately, slim CI defer requires read access to the live production schemas referenced by the prod manifest. When a profile already includes a warehouse, treat warehouse-activation errors as Snowflake access problems first.
 
 
 

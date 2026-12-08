@@ -1,6 +1,6 @@
 {% macro generate_schema_name(custom_schema_name, node) -%}
 {#
-  Schema routing macro — overrides dbt's default schema naming.
+  Schema routing macro: overrides dbt's default schema naming.
 
   dbt default: appends custom_schema to target.schema producing names like
   "dev_sushil_marts_finance" which is messy and hard to grant access to.

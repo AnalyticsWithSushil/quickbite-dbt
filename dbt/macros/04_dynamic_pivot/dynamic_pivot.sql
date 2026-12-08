@@ -15,7 +15,7 @@
   latency. Cache the compiled SQL if compilation speed is critical.
 
   WARNING: New pivot values (e.g., a new payment method added next month) will
-  NOT automatically appear — must run dbt compile or dbt build to refresh.
+  NOT automatically appear: must run dbt compile or dbt build to refresh.
 
   Usage:
     {{ dynamic_pivot(
@@ -27,13 +27,13 @@
     ) }}
 
   Arguments:
-    relation          — dbt ref() or source() to pivot
-    pivot_column      — column whose distinct values become column headers
-    value_column      — column to aggregate
-    agg_function      — SQL aggregate function (sum, count, avg, max)
-    group_by_columns  — columns to group by (non-pivot dimensions)
-    then_value        — default when pivot_column != this value (usually 0 or null)
-    quote_identifiers — whether to quote generated column names
+    relation: dbt ref() or source() to pivot
+    pivot_column: column whose distinct values become column headers
+    value_column: column to aggregate
+    agg_function: SQL aggregate function (sum, count, avg, max)
+    group_by_columns: columns to group by (non-pivot dimensions)
+    then_value: default when pivot_column != this value (usually 0 or null)
+    quote_identifiers: whether to quote generated column names
 #}
 
 {%- set pivot_values_query %}

@@ -6,7 +6,7 @@ sources:
       Payment events from Razorpay gateway, consumed via Kafka and landed in Snowflake.
       High-volume source (~500K events/day). Payment confirmations can arrive 4-6 hours
       after order placement for UPI and net banking methods.
-      Contains financial data — governed by RBI payment data retention rules (5 years).
+      Contains financial data, governed by RBI payment data retention rules (5 years).
     database: RAW
     schema: QUICKBITE_PAYMENTS
     loader: kafka_consumer

@@ -31,7 +31,7 @@ with
         from {{ ref('int_orders_enriched') }}
     ),
 
-    -- One successful payment per order (should be the case — tests verify this)
+    -- One successful payment per order (should be the case: tests verify this)
     reconciled as (
         select
             p.payment_id,

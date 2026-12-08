@@ -10,7 +10,7 @@ models:
       Grain: one row per order_id.
       Incremental strategy: microbatch on ordered_at with daily batches and a
       one-batch lookback for late-arriving records.
-      Cluster key: ordered_at::date, city_id — aligns with common BI query patterns.
+      Cluster key: ordered_at:date, city_id, aligns with common BI query patterns.
 
     semantic_model:
       enabled: true

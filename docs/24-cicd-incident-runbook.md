@@ -15,8 +15,8 @@ Current workflow targets:
 - `ci.yml` runs against `stage`
 - `cd.yml` deploys to `preprod`
 - `cd.yml` promotes manually to `prod`
-- `cd.yml` publishes production dbt Docs to GitHub Pages, either daily on schedule or after a manual prod deploy (see incident N) — `cd.yml` is the only workflow allowed to deploy to the `github-pages` environment
-- `docs_publish.yml` generates dbt v2 docs/search artifacts (`manifest.json`, `catalog.json`, `target/index/`) as a build artifact only — it does not deploy to Pages
+- `cd.yml` publishes production dbt Docs to GitHub Pages, either daily on schedule or after a manual prod deploy (see incident N): `cd.yml` is the only workflow allowed to deploy to the `github-pages` environment
+- `docs_publish.yml` generates dbt v2 docs/search artifacts (`manifest.json`, `catalog.json`, `target/index/`) as a build artifact only: it does not deploy to Pages
 
 Current Snowflake target mapping from `dbt/ci/profiles.yml`:
 
@@ -454,7 +454,7 @@ restaurant_attrs as (
 ### N. Production dbt Docs site 404 despite `deploy-prod-docs` reporting success
 
 **Symptom**
-- `https://<user>.github.io/<repo>/` returned GitHub Pages' generic "404 — File not found" for every path, including `index.html`, `manifest.json`, and `assets/`
+- `https://<user>.github.io/<repo>/` returned GitHub Pages' generic "404: File not found" for every path, including `index.html`, `manifest.json`, and `assets/`
 - the `deploy-prod-docs` job in `cd.yml` consistently reported `Reported success!` with the correct `environment_url`
 - GitHub Deployments API (`/deployments?environment=github-pages`) showed `state: success` for the matching commit
 
@@ -462,7 +462,7 @@ restaurant_attrs as (
 - a second workflow, `.github/workflows/static.yml`, was added independently and also deployed to the same `github-pages` Pages environment on every push to `main`, uploading the entire raw repo root (`actions/upload-pages-artifact@v3` with `path: '.'`)
 - the repo root has no `index.html` (the real docs `index.html` only exists inside the generated `site/` output during `cd.yml`'s `generate-prod-docs` job, and is never committed)
 - Pages only serves the most recently deployed artifact regardless of which workflow produced it; `static.yml` frequently deployed *after* `cd.yml`'s correct docs deployment and silently overwrote it with content that has no root `index.html`
-- a separate, unrelated GitHub-managed "pages build and deployment" legacy Jekyll auto-builder was also observed firing on pushes to `main` and failing (`Liquid syntax error ... Unknown tag 'macro'` while trying to render `ARCHITECTURE_DECISIONS.md`, which contains dbt/Jinja `{% macro %}` syntax, not valid Jekyll Liquid) — this one fails before any deploy step runs, so it is noisy but not the cause of the 404
+- a separate, unrelated GitHub-managed "pages build and deployment" legacy Jekyll auto-builder was also observed firing on pushes to `main` and failing (`Liquid syntax error ... Unknown tag 'macro'` while trying to render `ARCHITECTURE_DECISIONS.md`, which contains dbt/Jinja `{% macro %}` syntax, not valid Jekyll Liquid): this one fails before any deploy step runs, so it is noisy but not the cause of the 404
 
 **Fix that worked**
 - delete `.github/workflows/static.yml` entirely, leaving `cd.yml`'s `generate-prod-docs` → `deploy-prod-docs` as the sole deployer of the `github-pages` environment
@@ -470,10 +470,10 @@ restaurant_attrs as (
 
 **Why this is the right boundary**
 - only one workflow should ever own a given Pages `environment:` target; two independent deployers racing for the same environment will nondeterministically clobber each other with no error surfaced by either
-- `deploy-pages@v4` reporting success only means the artifact it was given was accepted and made live — it says nothing about whether a *different* workflow's artifact will replace it moments later
+- `deploy-pages@v4` reporting success only means the artifact it was given was accepted and made live: it says nothing about whether a *different* workflow's artifact will replace it moments later
 
 **Rule to reuse**
-- before debugging Pages content issues, grep `.github/workflows/*.yml` for every `uses: actions/deploy-pages@` / `uses: actions/upload-pages-artifact@` occurrence — if there is more than one, that is almost certainly the bug, not the artifact content itself
+- before debugging Pages content issues, grep `.github/workflows/*.yml` for every `uses: actions/deploy-pages@` / `uses: actions/upload-pages-artifact@` occurrence: if there is more than one, that is almost certainly the bug, not the artifact content itself
 - a "success" deployment status is not proof the *right* content is live; check the artifact's actual contents (or, easier, just confirm exactly one workflow can ever touch the `github-pages` environment)
 - GitHub's legacy Jekyll auto-builder ("pages build and deployment") can still appear in the Actions tab and fail even when the repo's Pages `build_type` is `workflow` (Actions-based); a failing run there is cosmetic noise as long as it never reaches a successful deploy step, but keep Jekyll-incompatible Liquid-like syntax (e.g. dbt/Jinja `{% macro %}`) out of root-level `.md` files if you want to silence it
 

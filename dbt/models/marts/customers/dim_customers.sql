@@ -48,7 +48,7 @@ with
             -- natural key
             s.customer_id,
 
-            -- PII (still masked via macro — snapshot preserves masking from staging)
+            -- PII (still masked via macro: snapshot preserves masking from staging)
             s.customer_name,
             s.customer_email,
             s.customer_phone,

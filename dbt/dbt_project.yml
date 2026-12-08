@@ -18,7 +18,7 @@ clean-targets:
   - "target"
   - "dbt_packages"
 
-# Snowflake session tag on every dbt run — searchable in query history
+# Snowflake session tag on every dbt run, searchable in query history
 on-run-start:
   - "ALTER SESSION SET QUERY_TAG = 'dbt_run_{{ invocation_id }}'"
 

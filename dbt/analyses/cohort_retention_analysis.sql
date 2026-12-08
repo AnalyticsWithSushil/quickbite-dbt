@@ -1,5 +1,5 @@
 -- Ad-hoc cohort retention analysis.
--- NOT deployed via dbt build — run manually or via dbt compile + Snowflake.
+-- NOT deployed via dbt build: run manually or via dbt compile + Snowflake.
 -- Used by the Product team for monthly retention reports.
 
 -- Computes D30, D60, D90 retention by acquisition month.

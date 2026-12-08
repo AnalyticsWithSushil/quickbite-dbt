@@ -1,8 +1,8 @@
-# dbt Fundamentals Quiz — Day 2 (Mechanics)
+# dbt Fundamentals Quiz: Day 2 (Mechanics)
 
 **Level:** Intermediate
 **Topics:** `ref()` / `source()`, YAML configuration, dbt CLI commands, built-in data tests, documentation, dimensional modeling.
-**Instructions:** Choose the **one best answer** for each question. Recommended: 10–13 minutes, no answers visible.
+**Instructions:** Choose the **one best answer** for each question. Recommended: 10-13 minutes, no answers visible.
 
 ---
 
@@ -91,7 +91,7 @@ D. `dbt docs`
 
 **Answer: C**
 
-`dbt test` is the command, but note the YAML syntax around it has shifted: dbt Core 1.8+ recommends `data_tests:` instead of the older `tests:` key when defining tests in schema YAML. The command name doesn't change — only how you declare tests in your project files.
+`dbt test` is the command, but note the YAML syntax around it has shifted: dbt Core 1.8+ recommends `data_tests:` instead of the older `tests:` key when defining tests in schema YAML. The command name doesn't change: only how you declare tests in your project files.
 
 ---
 
@@ -117,7 +117,7 @@ D. A table has a primary key constraint enforced by the warehouse
 
 **Answer: B**
 
-The `unique` test runs a validation query that flags duplicate values — it does not create or enforce an actual primary key constraint in the warehouse. This trips up people coming from traditional RDBMS backgrounds who expect `unique` to mean a real schema-level constraint; in dbt it's a check, not an enforcement mechanism.
+The `unique` test runs a validation query that flags duplicate values: it does not create or enforce an actual primary key constraint in the warehouse. This trips up people coming from traditional RDBMS backgrounds who expect `unique` to mean a real schema-level constraint; in dbt it's a check, not an enforcement mechanism.
 
 ---
 
@@ -171,7 +171,7 @@ Dimension tables contain descriptive attributes that provide context for analyzi
 
 ---
 
-## Answer Key — Day 2
+## Answer Key: Day 2
 
 | Q  | Answer | Topic                                |
 | -- | ------ | ------------------------------------- |
@@ -191,11 +191,11 @@ Dimension tables contain descriptive attributes that provide context for analyzi
 
 ## Suggested scoring (Day 2)
 
-* **12–13:** Excellent — strong understanding
-* **10–11:** Good — minor revision needed
-* **8–9:** Fair — revisit core concepts
+* **12-13:** Excellent: strong understanding
+* **10-11:** Good: minor revision needed
+* **8-9:** Fair: revisit core concepts
 * **Below 8:** Review Day 2 dbt fundamentals material, especially `ref()`/`source()` and built-in tests
 
-**Recommended classroom approach:** Give students all 13 questions without answers first, allow 10–13 minutes, then review interactively. Strongest discussion points: **`ref()` vs. `source()`**, **what `dbt test` actually validates (and doesn't enforce)**, and **fact vs. dimension responsibilities**. Q7 and Q9 are good places to pause live — Q7 touches syntax that's evolved (`tests:` → `data_tests:`), and Q9 surfaces a common misconception (dbt tests as warehouse constraints) for anyone coming from a traditional RDBMS background.
+**Recommended classroom approach:** Give students all 13 questions without answers first, allow 10-13 minutes, then review interactively. Strongest discussion points: **`ref()` vs. `source()`**, **what `dbt test` actually validates (and doesn't enforce)**, and **fact vs. dimension responsibilities**. Q7 and Q9 are good places to pause live: Q7 touches syntax that's evolved (`tests:` → `data_tests:`), and Q9 surfaces a common misconception (dbt tests as warehouse constraints) for anyone coming from a traditional RDBMS background.
 
 See `docs/dbt-fundamentals-quiz-day1.md` for the Day 1 set (architecture: ETL vs. ELT, dbt's role, modularity, staging layer).

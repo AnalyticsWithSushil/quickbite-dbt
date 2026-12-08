@@ -4,13 +4,13 @@ This project uses multiple incremental strategies, but the important part is tha
 
 Current incremental models in the repo:
 
-- `fct_revenue` — `microbatch`
-- `fct_refunds` — `delete+insert`
-- `fct_customer_orders` — `merge`
-- `fct_deliveries` — `microbatch`
-- `fct_delivery_sla` — `delete+insert`
-- `fct_delivery_sla_hourly` — `insert_overwrite`
-- `fct_delivery_event_log` — `append`
+- `fct_revenue`: `microbatch`
+- `fct_refunds`: `delete+insert`
+- `fct_customer_orders`: `merge`
+- `fct_deliveries`: `microbatch`
+- `fct_delivery_sla`: `delete+insert`
+- `fct_delivery_sla_hourly`: `insert_overwrite`
+- `fct_delivery_event_log`: `append`
 
 Other marts like `dim_customers`, `dim_restaurants`, `dim_delivery_partners`, `dim_payment_methods`, `fct_customer_lifetime_value`, and `fct_restaurant_revenue` are materialized as tables because their current size/change pattern doesn’t justify incremental complexity.
 
@@ -42,7 +42,7 @@ Bad fit for incremental:
 
 ---
 
-## 1. `fct_revenue` — microbatch
+## 1. `fct_revenue`: microbatch
 
 **File:** `dbt/models/marts/finance/fct_revenue.sql`
 
@@ -79,7 +79,7 @@ You could use `merge`, but at this scale the project benefits from explicit time
 
 ---
 
-## 2. `fct_customer_orders` — merge
+## 2. `fct_customer_orders`: merge
 
 **File:** `dbt/models/marts/customers/fct_customer_orders.sql`
 
@@ -110,7 +110,7 @@ Use `merge` when the row grain is stable and you need to replace old values with
 
 ---
 
-## 3. `fct_deliveries` — microbatch
+## 3. `fct_deliveries`: microbatch
 
 **File:** `dbt/models/marts/operations/fct_deliveries.sql`
 
@@ -127,7 +127,7 @@ This is a good example of using `microbatch` outside finance: not because it’s
 
 ---
 
-## 4. `fct_delivery_event_log` — append
+## 4. `fct_delivery_event_log`: append
 
 **File:** `dbt/models/marts/operations/fct_delivery_event_log.sql`
 
@@ -157,11 +157,11 @@ Use append when the model represents immutable events and late corrections are h
 
 ---
 
-## 5. `fct_delivery_sla` — delete+insert
+## 5. `fct_delivery_sla`: delete+insert
 
 **File:** `dbt/models/marts/operations/fct_delivery_sla.sql`
 
-`fct_delivery_sla` is a daily aggregate. The grain is not a single delivery row — it’s one row per `(delivery_date, city_id)`.
+`fct_delivery_sla` is a daily aggregate. The grain is not a single delivery row: it’s one row per `(delivery_date, city_id)`.
 
 Why `delete+insert` is the right fit:
 
@@ -173,7 +173,7 @@ This is the right mental model for `delete+insert`: recompute a bounded recent s
 
 ---
 
-## 6. `fct_delivery_sla_hourly` — insert_overwrite
+## 6. `fct_delivery_sla_hourly`: insert_overwrite
 
 **File:** `dbt/models/marts/operations/fct_delivery_sla_hourly.sql`
 
@@ -189,7 +189,7 @@ This pattern works well for time-bucket marts where the unit of correction is th
 
 ---
 
-## 7. `fct_refunds` — delete+insert
+## 7. `fct_refunds`: delete+insert
 
 **File:** `dbt/models/marts/finance/fct_refunds.sql`
 

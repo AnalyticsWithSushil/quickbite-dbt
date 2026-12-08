@@ -1,4 +1,4 @@
-# QuickBite Food Delivery Analytics Platform — dbt Project
+# QuickBite Food Delivery Analytics Platform: dbt Project
 
 > **Learning with the YouTube series?** This is the project used in the free dbt hands-on classes on the
 > Analytics with Sushil YouTube channel ([analyticswithsushil.com](https://analyticswithsushil.com)).
@@ -22,8 +22,8 @@ This repo is meant to feel like a real analytics engineering codebase, not a toy
 
 The project serves two purposes:
 
-1. **Production-style analytics platform** — a working dbt project with staging, intermediate, marts, snapshots, semantic definitions, tests, and observability
-2. **Reference analytics engineering repo** — a realistic learning project demonstrating incremental models, contracts, Python models, semantic governance, CI/CD patterns, and operational runbooks
+1. **Production-style analytics platform**: a working dbt project with staging, intermediate, marts, snapshots, semantic definitions, tests, and observability
+2. **Reference analytics engineering repo**: a realistic learning project demonstrating incremental models, contracts, Python models, semantic governance, CI/CD patterns, and operational runbooks
 
 ---
 
@@ -358,16 +358,16 @@ This repository currently standardizes on GitHub Actions for CI/CD:
 ### Production dbt Docs on GitHub Pages
 
 `cd.yml` generates and publishes the static site (`generate-prod-docs` → `deploy-prod-docs`) two ways:
-- automatically, once a day at `03:00 UTC` (`schedule: cron '0 3 * * *'`), independent of any production deploy — this job only reads the already-deployed `prod` target (`dbt compile`/`dbt docs generate --target prod`), it does not deploy or modify anything
+- automatically, once a day at `03:00 UTC` (`schedule: cron '0 3 * * *'`), independent of any production deploy: this job only reads the already-deployed `prod` target (`dbt compile`/`dbt docs generate --target prod`), it does not deploy or modify anything
 - immediately after a manual `deploy-prod` run succeeds from `main`
 
 The docs job checks out the same commit that triggered the run, installs the same dbt v2 CLI and packages, and compiles with strict static analysis plus column-level lineage before exporting `site/`. The GitHub Pages deployment URL is available from the `deploy-prod-docs` job and the `github-pages` environment.
 
-`cd.yml` is the **only** workflow that should deploy to the `github-pages` environment. A previous `static.yml` workflow also deployed to Pages on every push (uploading the raw repo root, which has no `index.html`) and intermittently raced with `cd.yml`, overwriting the built docs site with dead content and causing a persistent 404 despite `cd.yml` reporting success. `static.yml` was removed for this reason — do not re-add a second Pages-deploying workflow without routing it through `cd.yml`'s existing jobs.
+`cd.yml` is the **only** workflow that should deploy to the `github-pages` environment. A previous `static.yml` workflow also deployed to Pages on every push (uploading the raw repo root, which has no `index.html`) and intermittently raced with `cd.yml`, overwriting the built docs site with dead content and causing a persistent 404 despite `cd.yml` reporting success. `static.yml` was removed for this reason: do not re-add a second Pages-deploying workflow without routing it through `cd.yml`'s existing jobs.
 
 Set **Settings → Pages → Build and deployment → Source** to **GitHub Actions**. This site contains model and compiled SQL, Snowflake database/schema/relation names, sources, descriptions, tests, and lineage.
 
-> **Known gap:** as of this writing the repository is **public** and Pages visibility follows suit — this docs site (including schema/relation names and lineage) is publicly world-readable, not private as originally intended here. If that's unintended, either make the repository private (Pages then requires GitHub Enterprise for public access control) or restrict what the docs job exposes before relying on this section's "private" framing.
+> **Known gap:** as of this writing the repository is **public** and Pages visibility follows suit: this docs site (including schema/relation names and lineage) is publicly world-readable, not private as originally intended here. If that's unintended, either make the repository private (Pages then requires GitHub Enterprise for public access control) or restrict what the docs job exposes before relying on this section's "private" framing.
 
 To republish on demand, run `dbt Project CD` manually from `main` with `environment: prod` (production-environment approvals and secrets `SNOWFLAKE_ACCOUNT`, `SNOWFLAKE_PROD_USER`, `SNOWFLAKE_PRIVATE_KEY_PROD`, `SNOWFLAKE_PRIVATE_KEY_PASSPHRASE_PROD` still apply), or trigger `workflow_dispatch` and let the daily schedule pick it up within 24h.
 
@@ -427,16 +427,16 @@ dbt test --select assert_order_total_matches_items --vars '{"enable_order_reconc
 
 ## Key Features
 
-- **Layered dbt architecture** — staging → intermediate → marts with clear model roles
-- **Ephemeral intermediate layer** — reusable logic without warehouse clutter
-- **Governed marts** — contracts, access, and ownership metadata on selected published models
-- **Multiple incremental patterns** — `merge`, `append`, `delete+insert`, `insert_overwrite`, `microbatch`
-- **SCD Type-2 snapshots** — historical tracking for mutable entities
-- **Python models** — customer, restaurant, delivery, and date feature marts
-- **Semantic governance** — trusted top-line and curated derived metrics
-- **Observability** — Elementary integrated into a dedicated environment-specific schema
-- **Seed-backed local development** — fallback mode for lightweight local iteration
-- **Operational documentation** — orchestration, CI/CD, RBAC, semantic layer, and runbooks in `docs/`
+- **Layered dbt architecture**: staging → intermediate → marts with clear model roles
+- **Ephemeral intermediate layer**: reusable logic without warehouse clutter
+- **Governed marts**: contracts, access, and ownership metadata on selected published models
+- **Multiple incremental patterns**: `merge`, `append`, `delete+insert`, `insert_overwrite`, `microbatch`
+- **SCD Type-2 snapshots**: historical tracking for mutable entities
+- **Python models**: customer, restaurant, delivery, and date feature marts
+- **Semantic governance**: trusted top-line and curated derived metrics
+- **Observability**: Elementary integrated into a dedicated environment-specific schema
+- **Seed-backed local development**: fallback mode for lightweight local iteration
+- **Operational documentation**: orchestration, CI/CD, RBAC, semantic layer, and runbooks in `docs/`
 
 ---
 
@@ -501,4 +501,4 @@ Observability  : Elementary
 - [dbt Documentation](https://docs.getdbt.com/docs/introduction)
 - [Snowflake Documentation](https://docs.snowflake.com/)
 - [dbt Community Slack](https://www.getdbt.com/community/join-the-community)
-- [Kimball Group — Dimensional Modeling Techniques](https://www.kimballgroup.com/data-warehouse-business-intelligence-resources/kimball-techniques/)
+- [Kimball Group: Dimensional Modeling Techniques](https://www.kimballgroup.com/data-warehouse-business-intelligence-resources/kimball-techniques/)

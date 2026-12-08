@@ -23,12 +23,12 @@ models:
           - not_null
 
       - name: customer_email
-        description: Customer email address. PII — masked to '***REDACTED***' in dev/staging/CI.
+        description: Customer email address. PII, masked to '***REDACTED***' in dev/staging/CI.
         data_tests:
           - not_null
 
       - name: customer_phone
-        description: Customer mobile number in Indian format. PII — masked in non-prod.
+        description: Customer mobile number in Indian format. PII, masked in non-prod.
 
       - name: city_id
         description: FK to stg_cities. The customer's registered city.

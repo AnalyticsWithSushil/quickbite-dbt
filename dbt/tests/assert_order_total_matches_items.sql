@@ -1,7 +1,7 @@
 -- Business rule: the sum of line-item prices must reconcile with the order subtotal.
 -- Tolerance: ±₹1.00 (to account for rounding in source system calculations).
 -- Failures here indicate a data integrity issue in the Orders API or Fivetran sync.
--- This test is tagged 'slow' — excluded from slim CI, runs in full builds only.
+-- This test is tagged 'slow': excluded from slim CI, runs in full builds only.
 --
 -- This check is disabled by default because the current dataset's order header and
 -- line-item source records are not internally consistent enough for this to be a

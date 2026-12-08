@@ -5,7 +5,7 @@ sources:
     description: >
       Promotional campaigns and coupon redemption data from the QuickBite Promotions DB (MySQL).
       Promotions can be platform-funded (cost to QuickBite) or restaurant-funded (cost to restaurant).
-      Attribution is critical — promo_funder drives financial allocation in fct_revenue.
+      Attribution is critical, promo_funder drives financial allocation in fct_revenue.
     database: RAW
     schema: QUICKBITE_PROMOTIONS
     loader: fivetran

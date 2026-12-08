@@ -80,7 +80,7 @@ Current posture in this repo:
 - only enable `--static-analysis strict` / `--write-lineage` later if you explicitly want richer dbt v2 docs artifacts and your project is ready for stricter analysis
 - do not patch files inside `dbt_packages/`; upgrade the package instead when a compatible release is available
 
-For the end-to-end operational workflow after installing the package — including first build, expected schemas, post-run checks, anomaly-test posture, and how to handle the current dbt v2 package warning — see `docs/25-elementary-runbook.md`.
+For the end-to-end operational workflow after installing the package, including first build, expected schemas, post-run checks, anomaly-test posture, and how to handle the current dbt v2 package warning: see `docs/25-elementary-runbook.md`.
 
 
 ### Slack
