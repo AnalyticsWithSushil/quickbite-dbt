@@ -60,6 +60,19 @@ dbt build
 
 Do not commit a real `profiles.yml` to the repository.
 
+### Load sample data into RAW (5k dev load)
+
+To build against real raw tables, load the sample dataset into the `RAW` database first (about 3 to 5 minutes on an XS warehouse, at least 5,000 rows per table and 50,000 orders):
+
+```bash
+cd data_generators
+pip install -r requirements.txt
+# set SNOWFLAKE_ACCOUNT, SNOWFLAKE_USER and SNOWFLAKE_PASSWORD first (see config.py)
+python orchestrate.py            # schemas, tables, then the 5k load
+```
+
+You can also run one step at a time with `--step schemas`, `--step tables` or `--step dev`. Then run `dbt build` as above.
+
 ### Seed-backed local development
 
 If you don’t have access to the real `RAW` schemas, this repo supports a seed-backed fallback mode:
@@ -77,8 +90,7 @@ dbt build --vars '{"use_seed_data": true}'
 
 ```text
 quickbite-food-delivery-analytics/
-├── .github/                      # CI/CD workflows
-├── data_generators/              # synthetic/raw development data generation
+├── data_generators/              # 5k sample data load into RAW (orchestrate.py)
 ├── dbt/
 │   ├── dbt_project.yml
 │   ├── packages.yml
