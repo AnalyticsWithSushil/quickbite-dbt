@@ -62,7 +62,7 @@ Do not commit a real `profiles.yml` to the repository.
 
 ### Load sample data into RAW (5k dev load)
 
-To build against real raw tables, load the sample dataset into the `RAW` database first (about 3 to 5 minutes on an XS warehouse, at least 5,000 rows per table and 50,000 orders):
+To build against real raw tables, load the sample dataset into the `RAW` database first (about 3 to 5 minutes on an XS warehouse, at least 5,000 rows per table, 50,000 orders and 150,000 order items):
 
 ```bash
 cd data_generators
