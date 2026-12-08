@@ -1,0 +1,274 @@
+version: 2
+
+models:
+  - name: int_orders_enriched
+    description: >
+      Core order enrichment model. Joins orders to order items, customers,
+      restaurants, and cities to produce a single denormalized row per order
+      with all derived timing fields and SLA flags.
+
+      This incremental model persists shared order-enrichment logic once so
+      downstream fact models (fct_revenue, fct_customer_orders,
+      fct_restaurant_revenue, fct_deliveries) can read from a stable relation
+      instead of recompiling the same join tree repeatedly.
+
+      Internal platform model: safe to reuse inside this dbt project, but not a
+      published interface for BI tools or cross-project consumers.
+
+      Grain: one row per order_id.
+    config:
+      materialized: incremental
+      incremental_strategy: merge
+      unique_key: order_id
+      on_schema_change: append_new_columns
+      event_time: ordered_at
+      meta:
+        published: false
+        layer_role: internal_reuse
+        owner_group: platform
+
+    columns:
+      - name: order_id
+        description: Natural primary key from the Orders API.
+        data_tests:
+          - not_null
+          - unique
+      - name: customer_id
+        description: Natural customer identifier carried from staging.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_customers')
+                field: customer_id
+      - name: restaurant_id
+        description: Natural restaurant identifier carried from staging.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_restaurants')
+                field: restaurant_id
+      - name: city_id
+        description: City identifier carried from staging.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_cities')
+                field: city_id
+      - name: platform_commission
+        description: >
+          QuickBite's earned commission for this order: total_amount × commission_rate.
+          Commission rate varies by restaurant tier (configured in stg_restaurants).
+      - name: is_on_time_delivery
+        description: >
+          True when delivered within the SLA window (var: delivery_sla_minutes = 45).
+          NULL for non-delivered orders (cancelled, pending, etc.).
+      - name: total_delivery_minutes
+        description: Minutes from ordered_at to delivered_at. NULL if not yet delivered.
+
+  - name: int_customer_order_history
+    description: >
+      Customer-level behavioral aggregations derived from delivered/refunded orders.
+      Computes acquisition date, recency, frequency, monetary value (RFM model inputs),
+      and churn risk tier.
+
+      This ephemeral model feeds fct_customer_orders and fct_customer_lifetime_value.
+      The churn_risk_tier uses a variable threshold (var: churn_lookback_days = 45)
+      so the Finance team can adjust without code changes.
+
+      Internal platform model: downstream marts may depend on it, but it should not be
+      treated as a stable consumer-facing contract.
+
+      Grain: one row per customer_id.
+    config:
+      meta:
+        published: false
+        layer_role: internal_reuse
+        owner_group: platform
+
+    columns:
+      - name: customer_id
+        description: Natural customer identifier at the grain of this model.
+        data_tests:
+          - not_null
+          - unique
+          - relationships:
+              arguments:
+                to: ref('stg_customers')
+                field: customer_id
+      - name: first_order_at
+        description: Timestamp of the customer's first delivered or refunded order.
+        data_tests:
+          - not_null
+      - name: first_order_date
+        description: Calendar date of the customer's first delivered or refunded order.
+        data_tests:
+          - not_null
+      - name: first_order_month
+        description: Month bucket of the customer's first delivered or refunded order.
+      - name: last_order_at
+        description: Timestamp of the customer's most recent delivered or refunded order.
+        data_tests:
+          - not_null
+      - name: last_order_date
+        description: Calendar date of the customer's most recent delivered or refunded order.
+        data_tests:
+          - not_null
+      - name: days_since_last_order
+        description: Number of days since the customer's last qualifying order.
+      - name: total_orders
+        description: Count of delivered and refunded orders included in customer history.
+        data_tests:
+          - not_null
+      - name: distinct_order_days
+        description: Count of distinct calendar days on which the customer placed a qualifying order.
+      - name: active_months
+        description: Count of distinct months in which the customer placed a qualifying order.
+      - name: lifetime_gross_revenue
+        description: Sum of total_amount across all delivered and refunded orders for the customer.
+      - name: lifetime_net_revenue
+        description: Sum of total_amount less promo_discount_amount across the customer's qualifying orders.
+      - name: average_order_value
+        description: Average total_amount across the customer's qualifying orders.
+      - name: max_order_value
+        description: Highest total_amount observed across the customer's qualifying orders.
+      - name: pro_subscription_orders
+        description: Count of qualifying orders placed while the customer was marked as a Pro subscriber.
+      - name: promo_orders
+        description: Count of qualifying orders where a promo_id was present.
+      - name: total_promo_discounts_used
+        description: Total promotional discount amount consumed across the customer's qualifying orders.
+      - name: distinct_cuisines_ordered
+        description: Count of distinct cuisine types ordered by the customer.
+      - name: distinct_restaurants_ordered
+        description: Count of distinct restaurants ordered from by the customer.
+      - name: distinct_cities_ordered
+        description: Count of distinct cities in which the customer placed qualifying orders.
+      - name: churn_risk_tier
+        description: >
+          Derived churn-risk classification from recency.
+          high: no order in 45+ days (var: churn_lookback_days).
+          medium: no order in 21-45 days.
+          low: order within the last 21 days.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['high', 'medium', 'low']
+      - name: is_active_30d
+        description: Whether the customer has placed a qualifying order in the last 30 days.
+      - name: is_active_60d
+        description: Whether the customer has placed a qualifying order in the last 60 days.
+
+  - name: int_delivery_performance
+    description: >
+      Delivery SLA metrics aggregated at daily × city grain.
+      Feeds fct_delivery_sla (delete+insert incremental model).
+
+      Computing percentiles and rates here avoids running percentile_cont()
+      in the mart where they are expensive in large incremental merges.
+
+      Internal platform model intended for mart reuse rather than direct consumption.
+
+      Grain: one row per (delivery_date, city_id).
+    config:
+      meta:
+        published: false
+        layer_role: internal_reuse
+        owner_group: platform
+    columns:
+      - name: delivery_date
+        description: Calendar date of the delivery SLA aggregation.
+        data_tests:
+          - not_null
+      - name: city_id
+        description: City identifier at the aggregation grain.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_cities')
+                field: city_id
+      - name: total_deliveries
+        description: Count of distinct deliveries in the date × city bucket.
+        data_tests:
+          - not_null
+
+  - name: int_restaurant_metrics
+    description: >
+      Restaurant daily order and revenue metrics. Aggregates delivered and refunded
+      orders to a single row per restaurant per day, then joins in that day's ratings
+      plus stable restaurant attributes from staging.
+
+      Feeds fct_restaurant_revenue (merge incremental).
+
+      Internal platform model intended for mart reuse rather than direct consumption.
+
+      Grain: one row per (order_date, restaurant_id).
+
+    config:
+      meta:
+        published: false
+        layer_role: internal_reuse
+        owner_group: platform
+    columns:
+      - name: order_date
+        description: Calendar date of the restaurant aggregation.
+        data_tests:
+          - not_null
+      - name: restaurant_id
+        description: Restaurant identifier at the aggregation grain.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_restaurants')
+                field: restaurant_id
+      - name: total_orders
+        description: Count of distinct orders for the restaurant and day.
+        data_tests:
+          - not_null
+
+  - name: int_payment_reconciliation
+    description: >
+      Joins successful payments to orders and computes reconciliation variance.
+      A variance of ≤ ₹1 is considered reconciled (gateway rounding tolerance).
+
+      Feeds fct_revenue (for is_reconciled flag) and the Finance reconciliation report.
+
+      Internal platform model intended for mart reuse rather than direct consumption.
+
+      Grain: one row per payment_id (one successful payment per order).
+    config:
+      event_time: ordered_at
+      meta:
+        published: false
+        layer_role: internal_reuse
+        owner_group: platform
+    columns:
+      - name: payment_id
+        description: Successful payment identifier at the grain of the model.
+        data_tests:
+          - not_null
+          - unique
+          - relationships:
+              arguments:
+                to: ref('stg_payments')
+                field: payment_id
+      - name: order_id
+        description: Order identifier associated with the successful payment.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_orders')
+                field: order_id
+      - name: reconciliation_status
+        description: Reconciliation outcome label for finance workflows.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['mismatch', 'orphan_payment', 'reconciled']

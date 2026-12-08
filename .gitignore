@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.py[cod]
+
+# dbt generated
+logs/
+target/
+dbt/target/
+dbt/logs/
+dbt/dbt_packages/
+site/
+
+# Local credentials / secrets
+.env
+*.env.*
+profiles.yml
+*.p8
+rsa_key*.txt
+snowflake_key.pem
+
+# IDE
+.vscode/settings.json

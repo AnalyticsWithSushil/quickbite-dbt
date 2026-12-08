@@ -1,0 +1,78 @@
+name: Publish dbt Docs
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'dbt/**'
+      - '.github/workflows/docs_publish.yml'
+
+permissions:
+  contents: read
+
+env:
+  DBT_PROJECT_DIR: .
+  DBT_LOG_PATH: logs/${{ github.run_id }}
+  PYTHON_VERSION: '3.11'
+
+concurrency:
+  group: docs-publish-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  publish-docs:
+    name: Generate and publish dbt docs artifacts
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: ./dbt
+        shell: bash
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Clean dbt artifacts
+        run: |
+          rm -rf target logs
+          mkdir -p target "$DBT_LOG_PATH"
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+
+      - name: Install dbt CLI
+        run: python -m pip install --upgrade pip && python -m pip install --pre dbt
+
+      - name: Install dbt packages
+        run: dbt --log-path "$DBT_LOG_PATH" deps
+
+      - name: Write Snowflake RSA key
+        run: |
+          umask 177
+          printf '%s' "$SNOWFLAKE_PRIVATE_KEY" | tr -d '\r' | base64 -d > /tmp/snowflake_rsa_key.p8
+        env:
+          SNOWFLAKE_PRIVATE_KEY: ${{ secrets.SNOWFLAKE_PRIVATE_KEY }}
+
+      - name: Build dbt docs metadata and index
+        run: dbt --log-path "$DBT_LOG_PATH" compile --profiles-dir ci/ --target stage --write-catalog --write-index
+        env:
+          DBT_PROJECT_DIR: ${{ env.DBT_PROJECT_DIR }}
+          DBT_LOG_PATH: ${{ env.DBT_LOG_PATH }}
+          SNOWFLAKE_ACCOUNT: ${{ secrets.SNOWFLAKE_ACCOUNT }}
+          SNOWFLAKE_CI_USER: ${{ secrets.SNOWFLAKE_CI_USER }}
+          SNOWFLAKE_PRIVATE_KEY_PASSPHRASE: ${{ secrets.SNOWFLAKE_PRIVATE_KEY_PASSPHRASE }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
+
+      - name: Upload dbt docs artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: dbt-fusion-docs-artifacts
+          path: |
+            dbt/target/manifest.json
+            dbt/target/catalog.json
+            dbt/target/index/
+            dbt/logs/
+          retention-days: 30

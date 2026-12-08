@@ -1,0 +1,238 @@
+name: dbt Project CI
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'dbt/**'
+      - '.github/workflows/ci.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  DBT_PROJECT_DIR: .
+  DBT_LOG_PATH: logs/${{ github.run_id }}
+  PYTHON_VERSION: '3.11'
+
+concurrency:
+  group: project-ci-${{ github.event.pull_request.number || github.ref || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: Validate dbt project
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: ./dbt
+        shell: bash
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Clean dbt artifacts
+        run: |
+          rm -rf target logs
+          mkdir -p target "$DBT_LOG_PATH"
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+
+      - name: Install dbt CLI
+        run: python -m pip install --upgrade pip && python -m pip install --pre dbt
+
+      - name: Use CI package set
+        run: cp packages-ci.yml packages.yml
+
+      - name: Install dbt packages
+        run: dbt --log-path "$DBT_LOG_PATH" deps
+
+
+      - name: Write Snowflake RSA key
+        run: |
+          umask 177
+          printf '%s' "$SNOWFLAKE_PRIVATE_KEY" | tr -d '\r' | base64 -d > /tmp/snowflake_rsa_key.p8
+        env:
+          SNOWFLAKE_PRIVATE_KEY: ${{ secrets.SNOWFLAKE_PRIVATE_KEY }}
+
+      - name: dbt parse
+        run: dbt --log-path "$DBT_LOG_PATH" parse --profiles-dir ci/ --target stage
+        env:
+          DBT_PROJECT_DIR: ${{ env.DBT_PROJECT_DIR }}
+          DBT_LOG_PATH: ${{ env.DBT_LOG_PATH }}
+          SNOWFLAKE_ACCOUNT: ${{ secrets.SNOWFLAKE_ACCOUNT }}
+          SNOWFLAKE_CI_USER: ${{ secrets.SNOWFLAKE_CI_USER }}
+          SNOWFLAKE_PRIVATE_KEY_PASSPHRASE: ${{ secrets.SNOWFLAKE_PRIVATE_KEY_PASSPHRASE }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
+
+      - name: dbt compile with dbt docs artifacts
+        run: dbt --log-path "$DBT_LOG_PATH" compile --profiles-dir ci/ --target stage --write-catalog --write-index
+        env:
+          DBT_PROJECT_DIR: ${{ env.DBT_PROJECT_DIR }}
+          DBT_LOG_PATH: ${{ env.DBT_LOG_PATH }}
+          SNOWFLAKE_ACCOUNT: ${{ secrets.SNOWFLAKE_ACCOUNT }}
+          SNOWFLAKE_CI_USER: ${{ secrets.SNOWFLAKE_CI_USER }}
+          SNOWFLAKE_PRIVATE_KEY_PASSPHRASE: ${{ secrets.SNOWFLAKE_PRIVATE_KEY_PASSPHRASE }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
+
+      - name: Upload validation artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: project-ci-validate-artifacts-${{ github.run_id }}
+          path: |
+            dbt/target/
+            dbt/logs/
+          retention-days: 7
+
+  build:
+    name: Build changed nodes
+    runs-on: ubuntu-latest
+    needs: validate
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: ./dbt
+        shell: bash
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Clean dbt artifacts
+        run: |
+          rm -rf target logs production-state production-state-raw
+          mkdir -p target "$DBT_LOG_PATH"
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+
+      - name: Install dbt CLI
+        run: python -m pip install --upgrade pip && python -m pip install --pre dbt
+
+      - name: Install dbt packages
+        run: dbt --log-path "$DBT_LOG_PATH" deps
+
+      - name: Write Snowflake RSA key
+        run: |
+          umask 177
+          printf '%s' "$SNOWFLAKE_PRIVATE_KEY" | tr -d '\r' | base64 -d > /tmp/snowflake_rsa_key.p8
+        env:
+          SNOWFLAKE_PRIVATE_KEY: ${{ secrets.SNOWFLAKE_PRIVATE_KEY }}
+
+      - name: Download latest production_state artifacts for slim CI
+        id: production_state
+        uses: dawidd6/action-download-artifact@v3
+        with:
+          workflow: cd.yml
+          branch: main
+          name: production-fusion-docs-artifacts
+          path: ./dbt/production-state-raw/
+          if_no_artifact_found: warn
+        continue-on-error: true
+
+      - name: Normalize production_state bundle for defer
+        if: steps.production_state.outcome == 'success'
+        run: |
+          set -euo pipefail
+          raw_dir="./production-state-raw"
+          if [ ! -d "$raw_dir" ]; then
+            echo "No downloaded production state directory found; slim CI will be skipped"
+            exit 0
+          fi
+          mkdir -p ./production-state/target
+          manifest_path="$(find "$raw_dir" -type f -name manifest.json | head -n 1 || true)"
+          if [ -z "$manifest_path" ]; then
+            echo "manifest.json not found in downloaded production state artifact; slim CI will be skipped"
+            exit 0
+          fi
+          manifest_dir="$(dirname "$manifest_path")"
+          cp "$manifest_dir/manifest.json" ./production-state/target/manifest.json
+          [ -f "$manifest_dir/catalog.json" ] && cp "$manifest_dir/catalog.json" ./production-state/target/catalog.json || true
+          [ -d "$manifest_dir/index" ] && cp -R "$manifest_dir/index" ./production-state/target/index || true
+
+      - name: dbt source freshness
+        run: dbt --log-path "$DBT_LOG_PATH" source freshness --profiles-dir ci/ --target stage
+        continue-on-error: true
+        env:
+          DBT_PROJECT_DIR: ${{ env.DBT_PROJECT_DIR }}
+          DBT_LOG_PATH: ${{ env.DBT_LOG_PATH }}
+          SNOWFLAKE_ACCOUNT: ${{ secrets.SNOWFLAKE_ACCOUNT }}
+          SNOWFLAKE_CI_USER: ${{ secrets.SNOWFLAKE_CI_USER }}
+          SNOWFLAKE_PRIVATE_KEY_PASSPHRASE: ${{ secrets.SNOWFLAKE_PRIVATE_KEY_PASSPHRASE }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
+
+      - name: dbt build (slim CI)
+        if: steps.production_state.outcome == 'success' && hashFiles('dbt/production-state/target/manifest.json') != ''
+        run: |
+          dbt --log-path "$DBT_LOG_PATH" build \
+            --profiles-dir ci/ \
+            --target stage \
+            --write-catalog \
+            --write-index \
+            --select state:modified+ \
+            --defer \
+            --state ./production-state/target/ \
+            --exclude tag:elementary-tests package:elementary \
+            --vars '{"bi_role": "QUICKBITE_CI_ROLE"}'
+        env:
+          DBT_PROJECT_DIR: ${{ env.DBT_PROJECT_DIR }}
+          DBT_LOG_PATH: ${{ env.DBT_LOG_PATH }}
+          SNOWFLAKE_ACCOUNT: ${{ secrets.SNOWFLAKE_ACCOUNT }}
+          SNOWFLAKE_CI_USER: ${{ secrets.SNOWFLAKE_CI_USER }}
+          SNOWFLAKE_PRIVATE_KEY_PASSPHRASE: ${{ secrets.SNOWFLAKE_PRIVATE_KEY_PASSPHRASE }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
+
+      - name: dbt build (fallback full build)
+        if: steps.production_state.outcome != 'success' || hashFiles('dbt/production-state/target/manifest.json') == ''
+        run: |
+          dbt --log-path "$DBT_LOG_PATH" build \
+            --profiles-dir ci/ \
+            --target stage \
+            --exclude tag:elementary-tests package:elementary \
+            --vars '{"bi_role": "QUICKBITE_CI_ROLE"}'
+        env:
+          DBT_PROJECT_DIR: ${{ env.DBT_PROJECT_DIR }}
+          DBT_LOG_PATH: ${{ env.DBT_LOG_PATH }}
+          SNOWFLAKE_ACCOUNT: ${{ secrets.SNOWFLAKE_ACCOUNT }}
+          SNOWFLAKE_CI_USER: ${{ secrets.SNOWFLAKE_CI_USER }}
+          SNOWFLAKE_PRIVATE_KEY_PASSPHRASE: ${{ secrets.SNOWFLAKE_PRIVATE_KEY_PASSPHRASE }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
+
+      - name: Upload build artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: project-ci-build-artifacts-${{ github.run_id }}
+          path: |
+            dbt/target/
+            dbt/logs/
+          retention-days: 7
+
+      - name: Clean up CI schemas
+        if: always()
+        run: |
+          dbt --log-path "$DBT_LOG_PATH" run-operation drop_ci_schemas \
+            --profiles-dir ci/ \
+            --target stage \
+            --args '{"run_id": "${{ github.run_id }}"}' || true
+        env:
+          DBT_PROJECT_DIR: ${{ env.DBT_PROJECT_DIR }}
+          DBT_LOG_PATH: ${{ env.DBT_LOG_PATH }}
+          SNOWFLAKE_ACCOUNT: ${{ secrets.SNOWFLAKE_ACCOUNT }}
+          SNOWFLAKE_CI_USER: ${{ secrets.SNOWFLAKE_CI_USER }}
+          SNOWFLAKE_PRIVATE_KEY_PASSPHRASE: ${{ secrets.SNOWFLAKE_PRIVATE_KEY_PASSPHRASE }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
+

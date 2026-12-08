@@ -1,0 +1,495 @@
+name: dbt Project CD
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'dbt/**'
+      - '.github/workflows/cd.yml'
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Target environment
+        required: true
+        default: preprod
+        type: choice
+        options:
+          - preprod
+          - prod
+      models:
+        description: Optional dbt select expression
+        required: false
+        default: ''
+      full_refresh:
+        description: Force full refresh
+        required: false
+        default: false
+        type: boolean
+  schedule:
+    # Daily prod docs refresh, independent of manual prod deploys.
+    - cron: '0 3 * * *'
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  DBT_PROJECT_DIR: .
+  DBT_LOG_PATH: logs/${{ github.run_id }}
+  PYTHON_VERSION: '3.11'
+
+concurrency:
+  group: project-cd-${{ github.event.inputs.environment || 'preprod-on-main' }}
+  cancel-in-progress: false
+
+jobs:
+  deploy-preprod:
+    name: Deploy to preprod
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: preprod
+    if: |
+      github.event_name == 'push' ||
+      (github.event_name == 'workflow_dispatch' && github.event.inputs.environment == 'preprod')
+    defaults:
+      run:
+        working-directory: ./dbt
+        shell: bash
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Clean dbt artifacts
+        run: |
+          rm -rf target logs
+          mkdir -p target "$DBT_LOG_PATH"
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+
+      - name: Install dbt CLI
+        run: python -m pip install --upgrade pip && python -m pip install --pre dbt
+
+      - name: Use preprod package set
+        run: cp packages-ci.yml packages.yml
+
+      - name: Install dbt packages
+        run: dbt --log-path "$DBT_LOG_PATH" deps
+
+
+      - name: Write Snowflake RSA key
+        run: |
+          umask 177
+          printf '%s' "$SNOWFLAKE_PRIVATE_KEY" | tr -d '\r' | base64 -d > /tmp/snowflake_rsa_key.p8
+        env:
+          SNOWFLAKE_PRIVATE_KEY: ${{ secrets.SNOWFLAKE_PRIVATE_KEY }}
+
+      - name: dbt source freshness (preprod)
+        run: dbt --log-path "$DBT_LOG_PATH" source freshness --profiles-dir ci/ --target preprod
+        env:
+          DBT_PROJECT_DIR: ${{ env.DBT_PROJECT_DIR }}
+          DBT_LOG_PATH: ${{ env.DBT_LOG_PATH }}
+          SNOWFLAKE_ACCOUNT: ${{ secrets.SNOWFLAKE_ACCOUNT }}
+          SNOWFLAKE_STG_USER: ${{ secrets.SNOWFLAKE_STG_USER }}
+          SNOWFLAKE_PRIVATE_KEY_PASSPHRASE: ${{ secrets.SNOWFLAKE_PRIVATE_KEY_PASSPHRASE }}
+
+      - name: dbt build (preprod)
+        run: |
+          dbt --log-path "$DBT_LOG_PATH" build \
+            --profiles-dir ci/ \
+            --target preprod \
+            ${{ github.event.inputs.models != '' && format('--select {0}', github.event.inputs.models) || '' }} \
+            ${{ github.event.inputs.full_refresh == 'true' && '--full-refresh' || '' }} \
+            --exclude tag:elementary-tests
+        env:
+          DBT_PROJECT_DIR: ${{ env.DBT_PROJECT_DIR }}
+          DBT_LOG_PATH: ${{ env.DBT_LOG_PATH }}
+          SNOWFLAKE_ACCOUNT: ${{ secrets.SNOWFLAKE_ACCOUNT }}
+          SNOWFLAKE_STG_USER: ${{ secrets.SNOWFLAKE_STG_USER }}
+          SNOWFLAKE_PRIVATE_KEY_PASSPHRASE: ${{ secrets.SNOWFLAKE_PRIVATE_KEY_PASSPHRASE }}
+
+
+
+      - name: Upload preprod artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: preprod-dbt-artifacts-${{ github.run_id }}
+          path: |
+            dbt/target/
+            dbt/logs/
+          retention-days: 14
+
+      - name: Notify preprod success
+        if: success()
+        run: |
+          curl -s -X POST "$SLACK_WEBHOOK" \
+            -H 'Content-type: application/json' \
+            -d '{"text":"✅ Preprod deploy complete for `${{ github.sha }}` by @${{ github.actor }}"}'
+        env:
+          SLACK_WEBHOOK: ${{ secrets.SLACK_DATA_ALERTS_WEBHOOK }}
+
+      - name: Notify preprod failure
+        if: failure()
+        run: |
+          curl -s -X POST "$SLACK_WEBHOOK" \
+            -H 'Content-type: application/json' \
+            -d '{"text":"🚨 Preprod deploy failed for `${{ github.sha }}`. Logs: <${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|open run>"}'
+        env:
+          SLACK_WEBHOOK: ${{ secrets.SLACK_DATA_ALERTS_WEBHOOK }}
+
+  deploy-prod:
+    name: Deploy to production
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment: production
+
+    if: |
+      github.event_name == 'workflow_dispatch' &&
+      github.event.inputs.environment == 'prod' &&
+      github.ref == 'refs/heads/main'
+    defaults:
+      run:
+        working-directory: ./dbt
+        shell: bash
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Clean dbt artifacts
+        run: |
+          rm -rf target logs
+          mkdir -p target "$DBT_LOG_PATH"
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+
+      - name: Install dbt CLI
+        run: python -m pip install --upgrade pip && python -m pip install --pre dbt
+
+      - name: Install dbt packages
+        run: dbt --log-path "$DBT_LOG_PATH" deps
+
+      - name: Write Snowflake RSA key
+        run: |
+          umask 177
+          printf '%s' "$SNOWFLAKE_PRIVATE_KEY" | tr -d '\r' | base64 -d > /tmp/snowflake_rsa_key.p8
+        env:
+          SNOWFLAKE_PRIVATE_KEY: ${{ secrets.SNOWFLAKE_PRIVATE_KEY_PROD }}
+
+
+      - name: Log prod deploy inputs
+        run: |
+          echo "Prod WAP deploy inputs:"
+          echo "  selector=${{ github.event.inputs.models != '' && github.event.inputs.models || '<default project scope>' }}"
+          echo "  full_refresh=${{ github.event.inputs.full_refresh == 'true' && 'true' || 'false' }}"
+          echo "  wap_stage=candidate"
+
+      - name: Enforce full-surface prod WAP publish scope
+        run: |
+          if [ -n "${{ github.event.inputs.models }}" ]; then
+            echo "ERROR: Partial model selectors are not allowed for production WAP deploys."
+            echo "Production publish swaps full managed schema families, so candidate build scope must match publish scope."
+            exit 1
+          fi
+
+      - name: dbt debug (prod preflight)
+        run: dbt --log-path "$DBT_LOG_PATH" debug --profiles-dir ci/ --target prod
+        env:
+          DBT_PROJECT_DIR: ${{ env.DBT_PROJECT_DIR }}
+          DBT_LOG_PATH: ${{ env.DBT_LOG_PATH }}
+          SNOWFLAKE_ACCOUNT: ${{ secrets.SNOWFLAKE_ACCOUNT }}
+          SNOWFLAKE_PROD_USER: ${{ secrets.SNOWFLAKE_PROD_USER }}
+          SNOWFLAKE_PRIVATE_KEY_PASSPHRASE: ${{ secrets.SNOWFLAKE_PRIVATE_KEY_PASSPHRASE_PROD }}
+
+
+
+
+
+      - name: Bootstrap WAP candidate schemas from production
+        run: |
+          dbt --log-path "$DBT_LOG_PATH" run-operation prepare_wap_candidate_schemas \
+            --profiles-dir ci/ \
+            --target prod
+        env:
+          DBT_PROJECT_DIR: ${{ env.DBT_PROJECT_DIR }}
+          DBT_LOG_PATH: ${{ env.DBT_LOG_PATH }}
+          SNOWFLAKE_ACCOUNT: ${{ secrets.SNOWFLAKE_ACCOUNT }}
+          SNOWFLAKE_PROD_USER: ${{ secrets.SNOWFLAKE_PROD_USER }}
+          SNOWFLAKE_PRIVATE_KEY_PASSPHRASE: ${{ secrets.SNOWFLAKE_PRIVATE_KEY_PASSPHRASE_PROD }}
+
+      - name: Mark candidate build start
+        run: echo "Candidate schemas cloned from production. Starting incremental WAP build."
+
+
+      - name: WAP write candidate schemas
+        run: |
+          dbt --log-path "$DBT_LOG_PATH" build \
+            --profiles-dir ci/ \
+            --target prod \
+            --vars '{"wap_stage": "candidate", "edr_cli_run": true}' \
+            ${{ github.event.inputs.models != '' && format('--select {0}', github.event.inputs.models) || '' }} \
+            ${{ github.event.inputs.full_refresh == 'true' && '--full-refresh' || '' }} \
+            --exclude tag:elementary-tests package:elementary
+        env:
+          DBT_PROJECT_DIR: ${{ env.DBT_PROJECT_DIR }}
+          DBT_LOG_PATH: ${{ env.DBT_LOG_PATH }}
+          SNOWFLAKE_ACCOUNT: ${{ secrets.SNOWFLAKE_ACCOUNT }}
+          SNOWFLAKE_PROD_USER: ${{ secrets.SNOWFLAKE_PROD_USER }}
+          SNOWFLAKE_PRIVATE_KEY_PASSPHRASE: ${{ secrets.SNOWFLAKE_PRIVATE_KEY_PASSPHRASE_PROD }}
+
+      - name: Mark candidate build complete
+        run: echo "Candidate build complete. Starting WAP audit next."
+
+      - name: Mark candidate audit start
+        run: echo "Starting WAP audit against *_CANDIDATE schemas."
+
+
+
+      - name: WAP audit candidate schemas
+        run: |
+          dbt --log-path "$DBT_LOG_PATH" test \
+            --profiles-dir ci/ \
+            --target prod \
+            --vars '{"wap_stage": "candidate", "edr_cli_run": true}' \
+            --exclude tag:elementary-tests tag:slow package:elementary
+        env:
+          DBT_PROJECT_DIR: ${{ env.DBT_PROJECT_DIR }}
+          DBT_LOG_PATH: ${{ env.DBT_LOG_PATH }}
+          SNOWFLAKE_ACCOUNT: ${{ secrets.SNOWFLAKE_ACCOUNT }}
+          SNOWFLAKE_PROD_USER: ${{ secrets.SNOWFLAKE_PROD_USER }}
+          SNOWFLAKE_PRIVATE_KEY_PASSPHRASE: ${{ secrets.SNOWFLAKE_PRIVATE_KEY_PASSPHRASE_PROD }}
+
+
+      - name: Mark candidate audit complete
+        run: echo "Candidate audit complete. Starting schema publish next."
+
+
+      - name: Mark schema publish start
+        run: echo "Starting schema publish via swap_schemas now."
+
+      - name: WAP publish candidate to prod
+        run: |
+          dbt --log-path "$DBT_LOG_PATH" run-operation swap_schemas \
+            --profiles-dir ci/ \
+            --target prod \
+            --args '{"keep_backup": true}'
+        env:
+          DBT_PROJECT_DIR: ${{ env.DBT_PROJECT_DIR }}
+          DBT_LOG_PATH: ${{ env.DBT_LOG_PATH }}
+          SNOWFLAKE_ACCOUNT: ${{ secrets.SNOWFLAKE_ACCOUNT }}
+          SNOWFLAKE_PROD_USER: ${{ secrets.SNOWFLAKE_PROD_USER }}
+          SNOWFLAKE_PRIVATE_KEY_PASSPHRASE: ${{ secrets.SNOWFLAKE_PRIVATE_KEY_PASSPHRASE_PROD }}
+
+      - name: Mark schema publish complete
+        run: echo "Schema publish complete. Uploading production artifacts next."
+
+
+      - name: Upload production_state artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: production-fusion-docs-artifacts
+          path: dbt/target/
+          retention-days: 90
+          overwrite: true
+
+      - name: Upload production artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: production-dbt-artifacts-${{ github.run_id }}
+          path: |
+            dbt/target/
+            dbt/logs/
+          retention-days: 30
+
+      - name: Notify prod success
+        if: success()
+        run: |
+          curl -s -X POST "$SLACK_WEBHOOK" \
+            -H 'Content-type: application/json' \
+            -d '{"text":"🚀 Production deploy complete for `${{ github.sha }}` by @${{ github.actor }}. WAP publish succeeded."}'
+        env:
+          SLACK_WEBHOOK: ${{ secrets.SLACK_DATA_ALERTS_WEBHOOK }}
+
+      - name: Notify prod failure
+        if: failure()
+        run: |
+          curl -s -X POST "$SLACK_WEBHOOK" \
+            -H 'Content-type: application/json' \
+            -d '{"text":"🚨 Production deploy failed for `${{ github.sha }}`. WAP should have protected live schemas. Logs: <${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|open run>"}'
+        env:
+          SLACK_WEBHOOK: ${{ secrets.SLACK_DATA_ALERTS_WEBHOOK }}
+
+  generate-prod-docs:
+    name: Generate production dbt Docs site
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    needs: deploy-prod
+    if: |
+      always() &&
+      github.ref == 'refs/heads/main' &&
+      (needs.deploy-prod.result == 'success' || github.event_name == 'schedule')
+    defaults:
+      run:
+        working-directory: ./dbt
+        shell: bash
+
+    steps:
+      - name: Checkout deployed commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+
+      - name: Clean dbt artifacts
+        run: |
+          rm -rf target logs ../site
+          mkdir -p target "$DBT_LOG_PATH"
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+
+      - name: Install dbt CLI
+        run: python -m pip install --upgrade pip && python -m pip install --pre dbt
+
+      - name: Install dbt packages
+        run: dbt --log-path "$DBT_LOG_PATH" deps
+
+      - name: Write Snowflake RSA key
+        run: |
+          umask 177
+          printf '%s' "$SNOWFLAKE_PRIVATE_KEY" | tr -d '\r' | base64 -d > /tmp/snowflake_rsa_key.p8
+        env:
+          SNOWFLAKE_PRIVATE_KEY: ${{ secrets.SNOWFLAKE_PRIVATE_KEY_PROD }}
+
+      - name: Build dbt docs index and lineage
+        run: |
+          dbt --log-path "$DBT_LOG_PATH" compile \
+            --profiles-dir ci/ \
+            --target prod \
+            --write-index \
+            --write-lineage \
+            --static-analysis strict
+        env:
+          DBT_PROJECT_DIR: ${{ env.DBT_PROJECT_DIR }}
+          DBT_LOG_PATH: ${{ env.DBT_LOG_PATH }}
+          SNOWFLAKE_ACCOUNT: ${{ secrets.SNOWFLAKE_ACCOUNT }}
+          SNOWFLAKE_PROD_USER: ${{ secrets.SNOWFLAKE_PROD_USER }}
+          SNOWFLAKE_PRIVATE_KEY_PASSPHRASE: ${{ secrets.SNOWFLAKE_PRIVATE_KEY_PASSPHRASE_PROD }}
+
+      - name: Export static dbt Docs site
+        run: |
+          dbt --log-path "$DBT_LOG_PATH" docs generate \
+            --profiles-dir ci/ \
+            --target prod \
+            --no-compile \
+            --output-dir ../site
+        env:
+          DBT_PROJECT_DIR: ${{ env.DBT_PROJECT_DIR }}
+          DBT_LOG_PATH: ${{ env.DBT_LOG_PATH }}
+          SNOWFLAKE_ACCOUNT: ${{ secrets.SNOWFLAKE_ACCOUNT }}
+          SNOWFLAKE_PROD_USER: ${{ secrets.SNOWFLAKE_PROD_USER }}
+          SNOWFLAKE_PRIVATE_KEY_PASSPHRASE: ${{ secrets.SNOWFLAKE_PRIVATE_KEY_PASSPHRASE_PROD }}
+
+      - name: Validate static dbt Docs site
+        working-directory: .
+        run: |
+          test -f site/index.html
+          test -d site/assets
+          test -d site/index
+
+      - name: Upload GitHub Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+          retention-days: 5
+
+  deploy-prod-docs:
+    name: Deploy production dbt Docs to GitHub Pages
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs: generate-prod-docs
+    if: |
+      success() &&
+      needs.generate-prod-docs.result == 'success' &&
+      github.ref == 'refs/heads/main'
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    concurrency:
+      group: dbt-docs-pages
+      cancel-in-progress: true
+
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
+
+
+  post-deploy-observability:
+    name: Post-deploy observability
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    needs: deploy-prod
+    if: success()
+    defaults:
+      run:
+        working-directory: ./dbt
+        shell: bash
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Clean dbt artifacts
+        run: |
+          rm -rf target logs
+          mkdir -p target "$DBT_LOG_PATH"
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+
+      - name: Install dbt CLI
+        run: python -m pip install --upgrade pip && python -m pip install --pre dbt
+
+      - name: Install dbt packages
+        run: dbt --log-path "$DBT_LOG_PATH" deps
+
+      - name: Write Snowflake RSA key
+        run: |
+          umask 177
+          printf '%s' "$SNOWFLAKE_PRIVATE_KEY" | tr -d '\r' | base64 -d > /tmp/snowflake_rsa_key.p8
+        env:
+          SNOWFLAKE_PRIVATE_KEY: ${{ secrets.SNOWFLAKE_PRIVATE_KEY_PROD }}
+
+      - name: Run Elementary anomaly tests
+        run: |
+          dbt --log-path "$DBT_LOG_PATH" test \
+            --profiles-dir ci/ \
+            --target prod \
+            --select tag:elementary-tests
+        continue-on-error: true
+        env:
+          DBT_PROJECT_DIR: ${{ env.DBT_PROJECT_DIR }}
+          DBT_LOG_PATH: ${{ env.DBT_LOG_PATH }}
+          SNOWFLAKE_ACCOUNT: ${{ secrets.SNOWFLAKE_ACCOUNT }}
+          SNOWFLAKE_PROD_USER: ${{ secrets.SNOWFLAKE_PROD_USER }}
+          SNOWFLAKE_PRIVATE_KEY_PASSPHRASE: ${{ secrets.SNOWFLAKE_PRIVATE_KEY_PASSPHRASE_PROD }}
