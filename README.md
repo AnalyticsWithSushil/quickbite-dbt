@@ -1,7 +1,7 @@
 # QuickBite Food Delivery Analytics Platform: dbt Project
 
 > **Learning with the YouTube series?** This is the project used in the free dbt hands-on classes on the
-> Analytics with Sushil YouTube channel ([analyticswithsushil.com](https://analyticswithsushil.com)).
+> [Analytics with Sushil YouTube channel](https://www.youtube.com/@AnalyticsWithSushil) ([analyticswithsushil.com](https://analyticswithsushil.com)).
 > Start here: fork this repo, run the class setup SQL from
 > [youtube-class-files](https://github.com/AnalyticsWithSushil/youtube-class-files), connect the dbt platform,
 > then run `dbt build --vars '{use_seed_data: true}'` to build everything from the sample seed files.
