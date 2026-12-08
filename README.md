@@ -71,7 +71,6 @@ dbt seed
 dbt build --vars '{"use_seed_data": true}'
 ```
 
-
 ---
 
 ## Project Structure
@@ -101,9 +100,6 @@ quickbite-food-delivery-analytics/
 │   ├── snapshots/                # YAML-defined SCD Type-2 snapshots
 │   ├── tests/                    # singular business-rule assertions
 │   └── ci/                       # CI-specific dbt configuration
-├── docs/                         # architecture, runbooks, orchestration, semantic docs
-├── PROJECT_ARCHITECTURE.md       # source-to-target architecture reference
-├── ARCHITECTURE_DECISIONS.md     # ADRs and design tradeoffs
 └── README.md
 ```
 
@@ -139,7 +135,6 @@ quickbite-food-delivery-analytics/
 | Singular tests | 14 | custom SQL business-rule assertions in `dbt/tests/` |
 | Semantic files | 2 | `sem_orders.yml`, `sem_python_metrics.yml` |
 | Docs files | 32 | numbered source docs plus AI-friendly aliases and working agreements |
-
 
 ---
 
@@ -236,8 +231,6 @@ This repo intentionally demonstrates multiple incremental strategies, each attac
 | `fct_delivery_sla_hourly` | `insert_overwrite` |
 | `fct_delivery_event_log` | `append` |
 
-See [docs/09-incremental-models.md](docs/09-incremental-models.md) for the rationale behind each one.
-
 ---
 
 ## Snapshots (SCD Type-2)
@@ -271,8 +264,6 @@ Current semantic files:
 | `sem_orders.yml` | `gross_merchandise_value`, `total_orders`, `average_order_value`, `net_platform_revenue`, `promo_spend` |
 | `sem_python_metrics.yml` | `repeat_customer_rate_py`, `customer_retention_90d_rate_py`, `average_customer_engagement_score_py`, `restaurants_needing_attention_rate_py`, `delivery_on_time_rate_py`, `average_restaurant_health_score_py` |
 
-See [docs/16-semantic-layer.md](docs/16-semantic-layer.md) for scope and extension guidance.
-
 ---
 
 ## Core Business Questions
@@ -291,8 +282,6 @@ See [docs/16-semantic-layer.md](docs/16-semantic-layer.md) for scope and extensi
 | Which acquisition channels produce the highest-LTV customers? | `dim_customers`, `fct_customer_lifetime_value` |
 | Which restaurants are healthiest operationally and commercially? | `dim_restaurants`, `dim_restaurant_health_py`, `fct_restaurant_revenue` |
 | Which cities, partners, or time buckets are breaching delivery SLA most often? | `fct_deliveries`, `fct_delivery_sla`, `fct_delivery_sla_hourly`, `fct_delivery_service_levels_py` |
-
-See [docs/20-business-questions.md](docs/20-business-questions.md) for the broader mapped question set.
 
 ---
 
@@ -314,11 +303,6 @@ This repo bakes quality checks into the DAG rather than treating them as an afte
 - strict on keys, nullability, relationships, and core sanity checks
 - more cautious with synthetic-data-sensitive assertions
 - optional reconciliation checks can be enabled with vars when needed
-
-Useful references:
-
-- [docs/10-data-quality.md](docs/10-data-quality.md)
-- [docs/25-elementary-runbook.md](docs/25-elementary-runbook.md)
 
 ---
 
@@ -375,7 +359,6 @@ If the site is missing or stale, first confirm that `generate-prod-docs` ran (vi
 
 ### CI posture
 
-
 - **Slim CI** is the intended pattern when production-state artifacts are available
 - CI runs against **stage** and uses deferral/state artifacts for faster validation
 - `tag:elementary-tests` stays excluded from routine CI because anomaly tests are noisy in ephemeral environments
@@ -395,8 +378,6 @@ If the site is missing or stale, first confirm that `generate-prod-docs` ran (vi
 | **Audit** | run tests against the candidate build |
 | **Publish** | swap/promote candidate to the live serving schema |
 | **Rollback** | retain previous state for fast reversal if needed |
-
-See [docs/15-orchestration.md](docs/15-orchestration.md) for the detailed orchestration guidance and deployment troubleshooting notes.
 
 ---
 
@@ -436,7 +417,6 @@ dbt test --select assert_order_total_matches_items --vars '{"enable_order_reconc
 - **Semantic governance**: trusted top-line and curated derived metrics
 - **Observability**: Elementary integrated into a dedicated environment-specific schema
 - **Seed-backed local development**: fallback mode for lightweight local iteration
-- **Operational documentation**: orchestration, CI/CD, RBAC, semantic layer, and runbooks in `docs/`
 
 ---
 
@@ -459,19 +439,7 @@ The warehouse surface modeled by this repo spans multiple operational domains:
 
 ---
 
-## Documentation Map
-
-| File | Contents |
-|---|---|
-| [PROJECT_ARCHITECTURE.md](PROJECT_ARCHITECTURE.md) | architecture, lineage, source-to-target mapping |
-| [ARCHITECTURE_DECISIONS.md](ARCHITECTURE_DECISIONS.md) | ADRs and design tradeoffs |
-| [docs/09-incremental-models.md](docs/09-incremental-models.md) | incremental strategy rationale |
-| [docs/10-data-quality.md](docs/10-data-quality.md) | data quality strategy and testing posture |
-| [docs/15-orchestration.md](docs/15-orchestration.md) | dbt platform / CI-CD orchestration guidance |
-| [docs/16-semantic-layer.md](docs/16-semantic-layer.md) | semantic layer scope and extension guidance |
-| [docs/20-business-questions.md](docs/20-business-questions.md) | business questions mapped to marts |
-| [docs/21-rbac-runbook.md](docs/21-rbac-runbook.md) | Snowflake access and RBAC runbook |
-| [docs/25-elementary-runbook.md](docs/25-elementary-runbook.md) | Elementary usage and alerting guidance |
+## Documentation
 
 The dbt YAML files in `dbt/models/**/*.yml` remain the source of truth for model and column-level documentation.
 
